@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { PenTool, Cpu, Terminal, Info, Download, Upload } from 'lucide-react';
+import { PenTool, Cpu, Terminal, Info, Download, Upload, Sparkles } from 'lucide-react';
 import { localAdapter } from '@/lib/storage/local-adapter';
 
 export const TopBar: React.FC = () => {
@@ -62,6 +62,18 @@ export const TopBar: React.FC = () => {
           >
             <PenTool className="w-3.5 h-3.5" />
             <span>Handwriting</span>
+          </Link>
+
+          <Link
+            href="/neural"
+            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all duration-200 hover:scale-105 active:scale-95 ${
+              pathname === '/neural'
+                ? 'bg-[#1F3A8A] text-white shadow-xs'
+                : 'text-[#6B7280] hover:text-[#14213D] hover:bg-[#F4EEDC]'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Neural Pen</span>
           </Link>
 
           <Link
