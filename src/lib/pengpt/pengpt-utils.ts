@@ -15,6 +15,22 @@ export const PENGPT_INKS: PenGptInkPreset[] = [
   { id: 'green', label: 'Emerald Green', hex: '#1E5E3A' },
 ];
 
+/**
+ * Cleans rich editor markdown / color syntax ([text]{#hex}, **bold**, ![img](...))
+ * into plain natural text suitable for PenGPT neural handwriting.
+ */
+export function cleanTextForPenGpt(raw: string): string {
+  return raw
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '') // Remove image attachments
+    .replace(/\[([^\]]+)\]\{#[0-9a-fA-F]{3,8}\}/g, '$1') // Unwrap [text]{#hex}
+    .replace(/\*\*([^*]+)\*\*/g, '$1') // Unwrap **bold**
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '') // Remove markdown heading #
+    .replace(/^\s*---+\s*$/gm, '') // Remove horizontal rules
+    .replace(/```[\s\S]*?```/g, '[Code Block]') // Summarize fenced code
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export interface PlacedStroke {
   points: [number, number][];
 }

@@ -13,6 +13,7 @@ import {
   buildStandaloneSvg,
   exportSvgToPngBlob,
   exportSvgToA4PdfBytes,
+  cleanTextForPenGpt,
 } from '@/lib/pengpt/pengpt-utils';
 import {
   Sparkles,
@@ -91,9 +92,11 @@ export default function NeuralPenPage() {
       const handoff = localStorage.getItem('ya_pengpt_handoff');
       if (handoff && handoff.trim()) {
         localStorage.removeItem('ya_pengpt_handoff');
-        const trimmed = handoff.trim().slice(0, 1200);
-        initialTextRef.current = trimmed;
-        setText(trimmed);
+        const trimmed = cleanTextForPenGpt(handoff).slice(0, 1200);
+        if (trimmed) {
+          initialTextRef.current = trimmed;
+          setText(trimmed);
+        }
       }
     }
   }, [loadFromStorage]);
@@ -196,9 +199,14 @@ export default function NeuralPenPage() {
       }
       wordColorsRef.current = computedColors;
 
+      const modelUrl =
+        typeof window !== 'undefined'
+          ? new URL('/models/pengpt/hand.npz', window.location.origin).href
+          : '/models/pengpt/hand.npz';
+
       workerRef.current.postMessage({
         id: nextRunId,
-        file: '/models/pengpt/hand.npz',
+        file: modelUrl,
         text: trimmed,
         writer,
         temperature: temp,
@@ -331,8 +339,9 @@ export default function NeuralPenPage() {
       setLoadError(err.message || 'WebWorker failed');
     };
 
-    // Kick off model load
-    worker.postMessage({ id: 'init', file: '/models/pengpt/hand.npz' });
+    // Kick off model load using full absolute URL (Blob workers cannot resolve relative paths)
+    const modelUrl = new URL('/models/pengpt/hand.npz', window.location.origin).href;
+    worker.postMessage({ id: 'init', file: modelUrl });
 
     return () => {
       cancelAnimationFrame(rafId);
@@ -369,9 +378,11 @@ export default function NeuralPenPage() {
 
   const handleImportFromEditor = () => {
     if (editorContent && editorContent.trim()) {
-      const clean = editorContent.trim().slice(0, 1200);
-      setText(clean);
-      startWriting(clean, selectedWriter, temperature, seed, paperStyle);
+      const clean = cleanTextForPenGpt(editorContent).slice(0, 1200);
+      if (clean) {
+        setText(clean);
+        startWriting(clean, selectedWriter, temperature, seed, paperStyle);
+      }
     }
   };
 

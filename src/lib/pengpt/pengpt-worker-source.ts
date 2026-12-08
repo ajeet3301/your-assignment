@@ -91,12 +91,21 @@ async function npz(buffer) {
 }
 
 async function kept(key, make) {
-  const store = await caches.open('pengpt-v1').catch(() => null);
-  const hit = store && await store.match(key);
-  if (hit) return new Uint8Array(await hit.arrayBuffer());
+  let store = null;
+  try {
+    store = typeof caches !== 'undefined' ? await caches.open('pengpt-v1') : null;
+    const hit = store ? await store.match(key) : null;
+    if (hit) return new Uint8Array(await hit.arrayBuffer());
+  } catch {
+    store = null;
+  }
   const bytes = await make();
   if (store) {
-    store.put(key, new Response(bytes)).catch(() => {});
+    try {
+      await store.put(key, new Response(bytes));
+    } catch {
+      // Ignore cache write failures
+    }
   }
   return bytes;
 }
