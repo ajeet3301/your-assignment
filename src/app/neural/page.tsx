@@ -53,6 +53,7 @@ export default function NeuralPenPage() {
   const [writerFilter, setWriterFilter] = useState('');
   const [temperature, setTemperature] = useState(0.15);
   const [inkId, setInkId] = useState('blue');
+  const [dualInkMode, setDualInkMode] = useState(true);
   const [paperStyle, setPaperStyle] = useState<PenGptPaperStyle>('plain');
 
   const [isModelLoading, setIsModelLoading] = useState(true);
@@ -73,11 +74,28 @@ export default function NeuralPenPage() {
   const pausedRef = useRef(false);
   const isReadyRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initialTextRef = useRef<string>(DEFAULT_SAMPLE_TEXT);
+  const paperStyleRef = useRef<PenGptPaperStyle>('plain');
+  const dualInkRef = useRef<boolean>(true);
+  const activeInkHexRef = useRef<string>('#1A3673');
+  const wordColorsRef = useRef<string[]>([]);
 
   const activeInk = PENGPT_INKS.find((i) => i.id === inkId) || PENGPT_INKS[0];
+  paperStyleRef.current = paperStyle;
+  dualInkRef.current = dualInkMode;
+  activeInkHexRef.current = activeInk.hex;
 
   useEffect(() => {
     loadFromStorage();
+    if (typeof window !== 'undefined') {
+      const handoff = localStorage.getItem('ya_pengpt_handoff');
+      if (handoff && handoff.trim()) {
+        localStorage.removeItem('ya_pengpt_handoff');
+        const trimmed = handoff.trim().slice(0, 1200);
+        initialTextRef.current = trimmed;
+        setText(trimmed);
+      }
+    }
   }, [loadFromStorage]);
 
   // Draw paper lines onto the SVG
@@ -156,6 +174,28 @@ export default function NeuralPenPage() {
       setIsWriting(true);
       setStatusText(`Writing in "${writer}" style...`);
 
+      // Compute per-word ink colors if Dual-Ink (Q: Black / Ans: Blue) is enabled
+      const computedColors: string[] = [];
+      const lines = trimmed.split(/\r?\n/);
+      let isQuestionBlock = false;
+      for (const line of lines) {
+        const clean = line.trim();
+        if (!clean) continue;
+        if (/^(?:Q\.?\s*\d+|Question\s*\d+|#+\s*Q)/i.test(clean)) {
+          isQuestionBlock = true;
+        } else if (/^(?:Ans|Answer|Explanation|Notes|Solution)\s*[:\-]/i.test(clean)) {
+          isQuestionBlock = false;
+        }
+        const lineColor = dualInkRef.current
+          ? (isQuestionBlock ? '#111827' : activeInkHexRef.current)
+          : activeInkHexRef.current;
+        const wordsInLine = clean.split(/\s+/).filter(Boolean);
+        for (let i = 0; i < wordsInLine.length; i++) {
+          computedColors.push(lineColor);
+        }
+      }
+      wordColorsRef.current = computedColors;
+
       workerRef.current.postMessage({
         id: nextRunId,
         file: '/models/pengpt/hand.npz',
@@ -222,18 +262,20 @@ export default function NeuralPenPage() {
         const list: string[] = ['sam', ...(m.writers || []).filter((w: string) => w !== 'sam')];
         setWriters(list);
         setStatusText(`Ready · ${list.length.toLocaleString()} handwriting styles`);
-        startWriting(DEFAULT_SAMPLE_TEXT, 'sam', 0.15, 0, 'plain');
+        startWriting(initialTextRef.current, 'sam', 0.15, 0, paperStyleRef.current);
         return;
       }
 
       if (m.id !== runIdRef.current) return;
 
+      const curPaperStyle = paperStyleRef.current;
+
       if (m.newline) {
         const cur = cursorRef.current;
-        cur.x = paperStyle === 'margin' ? 0.2 : 0;
+        cur.x = curPaperStyle === 'margin' ? 0.2 : 0;
         cur.ln += 1;
         if (svgRef.current) {
-          ensureLineRuled(svgRef.current, cur.ln + 1, cur.width, paperStyle);
+          ensureLineRuled(svgRef.current, cur.ln + 1, cur.width, curPaperStyle);
         }
         return;
       }
@@ -247,18 +289,20 @@ export default function NeuralPenPage() {
         const { minX, maxX } = getPointsBounds(p);
         const wordWidth = maxX - minX;
 
-        if (cur.x > (paperStyle === 'margin' ? 0.25 : 0) && cur.x + wordWidth > cur.width) {
-          cur.x = paperStyle === 'margin' ? 0.2 : 0;
+        if (cur.x > (curPaperStyle === 'margin' ? 0.25 : 0) && cur.x + wordWidth > cur.width) {
+          cur.x = curPaperStyle === 'margin' ? 0.2 : 0;
           cur.ln += 1;
         }
 
-        ensureLineRuled(svg, cur.ln + 1, cur.width, paperStyle);
+        ensureLineRuled(svg, cur.ln + 1, cur.width, curPaperStyle);
 
         const NS = 'http://www.w3.org/2000/svg';
+        const wordColor = wordColorsRef.current[cur.wordCount] || activeInkHexRef.current;
         const wordStrokes = extractStrokes(p, cur.x - minX, cur.ln * LINE_H);
         for (const pts of wordStrokes) {
           const pathEl = document.createElementNS(NS, 'path');
           pathEl.setAttribute('fill', 'none');
+          pathEl.setAttribute('stroke', wordColor);
           pathEl.setAttribute('stroke-linecap', 'round');
           pathEl.setAttribute('stroke-linejoin', 'round');
           pathEl.setAttribute('stroke-width', '0.0135');
@@ -564,12 +608,35 @@ export default function NeuralPenPage() {
 
             {/* Ink Color */}
             <div className="space-y-1.5 pt-1">
-              <span className="text-xs font-semibold text-[#14213D] block">Ink Color</span>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#14213D]">Ink Color</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !dualInkMode;
+                    setDualInkMode(next);
+                    dualInkRef.current = next;
+                    startWriting(text, selectedWriter, temperature, seed, paperStyle);
+                  }}
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full border transition-colors ${
+                    dualInkMode
+                      ? 'bg-[#111827] text-white border-[#111827]'
+                      : 'bg-white text-[#6B7280] border-[#E2D8C3]'
+                  }`}
+                  title="Automatically write Questions (Q1, Q2...) in Black ink and Answers in Blue/Selected ink"
+                >
+                  {dualInkMode ? '✓ Q: Black / Ans: Color' : 'Single Ink'}
+                </button>
+              </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {PENGPT_INKS.map((ink) => (
                   <button
                     key={ink.id}
-                    onClick={() => setInkId(ink.id)}
+                    onClick={() => {
+                      setInkId(ink.id);
+                      activeInkHexRef.current = ink.hex;
+                      startWriting(text, selectedWriter, temperature, seed, paperStyle);
+                    }}
                     className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-2 transition-all ${
                       inkId === ink.id
                         ? 'border-[#1F3A8A] bg-[#EEF2FF] text-[#1F3A8A]'

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { TopBar } from '@/components/navigation/TopBar';
 import { InputPanel } from '@/components/editor/InputPanel';
 import { CanvasPreview } from '@/components/editor/CanvasPreview';
@@ -27,9 +28,11 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
+  const router = useRouter();
   const {
     title,
     setTitle,
+    content,
     undo,
     redo,
     regenerateSeed,
@@ -127,6 +130,20 @@ export default function HomePage() {
           >
             <Sparkles className="w-3.5 h-3.5 text-[#1F3A8A]" />
             <span className="hidden sm:inline">Regenerate Variation</span>
+          </button>
+
+          <button
+            onClick={() => {
+              if (typeof window !== 'undefined' && content?.trim()) {
+                localStorage.setItem('ya_pengpt_handoff', content.trim());
+              }
+              router.push('/neural');
+            }}
+            className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 rounded-md border border-indigo-200 transition-colors"
+            title="Write this document using PenGPT 6MB Neural Handwriting"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+            <span className="hidden md:inline">Write with PenGPT</span>
           </button>
         </div>
 

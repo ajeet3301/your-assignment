@@ -480,7 +480,11 @@ function registerBotHandlers(bot: Bot) {
     const chatId = ctx.chat?.id;
     if (!chatId) return;
 
-    await ctx.answerCallbackQuery();
+    try {
+      await ctx.answerCallbackQuery();
+    } catch {
+      // Ignore expired callback query timeouts on cold starts
+    }
     let session = getSession(chatId);
 
     // Auto-recover questions across serverless container boundaries
@@ -1198,11 +1202,12 @@ async function executeAndSendAssignment(ctx: any, options: { skipErrors?: boolea
         log('SEND_DOC_FIRST_TRY_FAILED', { error: sendErr.message });
         const waitTime = sendErr?.parameters?.retry_after ? sendErr.parameters.retry_after * 1000 : 1500;
         await new Promise((r) => setTimeout(r, waitTime));
-        // Retry once
+        // Retry once (without Markdown if entity parsing failed)
+        const isParseErr = /parse entities|can't find end/i.test(sendErr?.message || '');
         try {
           await ctx.replyWithDocument(new InputFile(buffer, filename), {
-            caption: captionText,
-            parse_mode: 'Markdown',
+            caption: isParseErr ? captionText.replace(/[*_`]/g, '') : captionText,
+            ...(isParseErr ? {} : { parse_mode: 'Markdown' as const }),
             reply_markup: markup,
           });
           log('SEND_DOC_RESULT', { status: 'success_retry', filename });
@@ -1477,15 +1482,28 @@ async function sendHandwritingFollowup(ctx: any, customQuestions?: any[]) {
       .text('📄 Send Typed DOCX', 'generate_docx')
       .text('✨ New Assignment', 'action_new');
 
-    await ctx.replyWithDocument(new InputFile(hwPdfBuffer, hwFilename), {
-      caption:
-        `✍️ **Handwritten Assignment Submission** (\`${hwFilename}\`)\n` +
-        `• Font: ${session.hwFont}  |  Questions: Black  |  Answers: ${session.hwColor}  |  Paper: ${session.hwPaper}\n` +
-        `• Student: ${session.header.studentName} (${session.header.rollNo})\n` +
-        `• A4 150 DPI blank page with realistic cursive handwriting.`,
-      parse_mode: 'Markdown',
-      reply_markup: hwFollowupKeyboard,
-    });
+    const hwCaption =
+      `✍️ **Handwritten Assignment Submission** (\`${hwFilename}\`)\n` +
+      `• Font: ${session.hwFont}  |  Questions: Black  |  Answers: ${session.hwColor}  |  Paper: ${session.hwPaper}\n` +
+      `• Student: ${session.header.studentName} (${session.header.rollNo})\n` +
+      `• A4 150 DPI blank page with realistic cursive handwriting.`;
+
+    try {
+      await ctx.replyWithDocument(new InputFile(hwPdfBuffer, hwFilename), {
+        caption: hwCaption,
+        parse_mode: 'Markdown',
+        reply_markup: hwFollowupKeyboard,
+      });
+    } catch (sendHwErr: any) {
+      if (/parse entities|can't find end/i.test(sendHwErr?.message || '')) {
+        await ctx.replyWithDocument(new InputFile(hwPdfBuffer, hwFilename), {
+          caption: hwCaption.replace(/[*_`]/g, ''),
+          reply_markup: hwFollowupKeyboard,
+        });
+      } else {
+        throw sendHwErr;
+      }
+    }
   } catch (hwErr: any) {
     console.error('Handwriting rendering exception:', hwErr);
     const failKeyboard = new InlineKeyboard()

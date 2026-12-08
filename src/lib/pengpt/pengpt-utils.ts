@@ -87,7 +87,8 @@ export function buildStandaloneSvg(
     `svg{background:${bg}}` +
     `line.rule{stroke:#bccadb;stroke-width:0.008}` +
     `line.margin{stroke:rgba(215,60,60,0.45);stroke-width:0.012}` +
-    `path{fill:none;stroke:${inkHex};stroke-width:0.0135;stroke-linecap:round;stroke-linejoin:round}`;
+    `path{fill:none;stroke-width:0.0135;stroke-linecap:round;stroke-linejoin:round}` +
+    `path:not([stroke]){stroke:${inkHex}}`;
 
   return svgElement.outerHTML.replace(
     '>',

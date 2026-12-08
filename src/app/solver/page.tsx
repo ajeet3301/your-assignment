@@ -624,6 +624,25 @@ export default function SolverPage() {
     router.push('/');
   };
 
+  // Send assignment to PenGPT Neural Handwriting Studio (/neural)
+  const handleSendToNeuralPen = () => {
+    const lines: string[] = [];
+    questions.forEach((q: any) => {
+      lines.push(`${q.numberLabel}. ${q.text}`);
+      const ans = q.answer || q.explanation || '';
+      if (ans.trim()) {
+        lines.push(`Ans: ${ans.trim()}`);
+      } else if (q.codeSnippet) {
+        lines.push(`Ans: See code implementation for ${q.numberLabel}.`);
+      }
+      lines.push('');
+    });
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('ya_pengpt_handoff', lines.join('\n').trim());
+    }
+    router.push('/neural');
+  };
+
   // Export Assignment JSON
   const handleExportJson = () => {
     const exportData = {
@@ -783,6 +802,17 @@ export default function SolverPage() {
             >
               <span>Send to Handwriting</span>
               <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Send to PenGPT Neural Pen */}
+            <button
+              onClick={handleSendToNeuralPen}
+              disabled={questions.length === 0}
+              className="px-3.5 py-2 font-bold text-xs text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl shadow-xs transition-all duration-150 hover:scale-105 active:scale-95 flex items-center gap-1.5"
+              title="Write answers using PenGPT 6MB neural pen strokes (1,192 real handwriting styles)"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Neural Pen</span>
             </button>
 
             {/* JSON Export & Import */}
