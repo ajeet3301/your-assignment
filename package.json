@@ -2,6 +2,17 @@
   "name": "your-assignment",
   "version": "0.1.0",
   "private": true,
+  "contributors": [
+    {
+      "name": "Ajeet Kumar",
+      "url": "https://github.com/ajeet3301"
+    },
+    {
+      "name": "Claude (Anthropic)",
+      "email": "noreply@anthropic.com",
+      "url": "https://claude.ai"
+    }
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "node scripts/validate-fonts-manifest.js && next build",

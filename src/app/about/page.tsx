@@ -102,6 +102,28 @@ export default function AboutPage() {
             </p>
           </div>
         </div>
+
+        {/* Contributors */}
+        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#E2D8C3] shadow-xs space-y-4">
+          <h2 className="text-lg font-bold text-[#14213D]">Contributors</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="p-4 rounded-xl border border-[#E2D8C3] bg-[#FAF8F5] space-y-1">
+              <div className="font-bold text-sm text-[#14213D]">Ajeet Kumar (@ajeet3301)</div>
+              <div className="text-[#6B7280]">Creator & Maintainer</div>
+            </div>
+            <div className="p-4 rounded-xl border border-[#E2D8C3] bg-[#FAF8F5] space-y-1">
+              <div className="font-bold text-sm text-[#14213D] flex items-center gap-1.5">
+                <span>Claude</span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EEF2FF] text-[#1F3A8A] border border-[#C7D2FE]">
+                  AI Contributor
+                </span>
+              </div>
+              <div className="text-[#6B7280]">
+                Anthropic — Architecture, Multi-Subject Solver, Telegram Bot &amp; PenGPT Integration
+              </div>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   );

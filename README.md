@@ -100,3 +100,10 @@ npm run build
   - Word (.docx) generation with student headers, code blocks, and embedded screenshots.
   - In-browser relational MySQL engine and ASCII box tables.
   - Telegram bot question extraction, session state machine, and custom prompt screenshots.
+
+---
+
+## 🤝 Contributors
+
+- **Ajeet Kumar** ([@ajeet3301](https://github.com/ajeet3301)) — Creator & Maintainer
+- **Claude** ([Anthropic](https://claude.ai)) — AI Contributor (Architecture, Multi-Subject Solver, Telegram Bot & PenGPT Integration)
